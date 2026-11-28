@@ -92,3 +92,10 @@ opencode.json
 skills-lock.json
 screenshots/*.json
 !docs/assets/*.png
+
+# --- Root scratch and debug files (never commit) ----------------------------
+/crash_log*.txt
+/crash_regression.txt
+/implementation-plan.md
+/MeasureMe.jsx
+/index.html

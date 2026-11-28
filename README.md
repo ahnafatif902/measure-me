@@ -15,9 +15,10 @@ MeasureMe uses classical computer vision and geometry to estimate height from a 
 - **Graceful Degradation:** If the reference object fails detection (e.g., bent paper), the app falls back to 3D pose only, widens the error margin, and shows a clear warning.
 
 ## App Preview
-| Camera | Result | Error |
-| :---: | :---: | :---: |
-| ![Camera](docs/assets/camera_m3.png) | ![Result](docs/assets/result_m3_warning.png) | ![Error](docs/assets/error_curl_title.png) |
+
+| Camera | Result (cm) | Result (ft) | Error |
+| :---: | :---: | :---: | :---: |
+| ![Camera](docs/assets/camera.png) | ![Result cm](docs/assets/result_cm.png) | ![Result ft](docs/assets/result_ft.png) | ![Error](docs/assets/error.png) |
 
 ## How this was built
 I architected the pipeline, derived the Z-depth parallax math, wrote the TDD test cases (184 passing), and conducted the field validation. I used AI coding agents to generate boilerplate and accelerate development. The AI typed the code; I engineered the system and validated it against ground truth.
