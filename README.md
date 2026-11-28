@@ -16,9 +16,9 @@ MeasureMe uses classical computer vision and geometry to estimate height from a 
 
 ## App Preview
 
-| Camera | Result (cm) | Result (ft) | Error |
-| :---: | :---: | :---: | :---: |
-| ![Camera](docs/assets/camera.png) | ![Result cm](docs/assets/result_cm.png) | ![Result ft](docs/assets/result_ft.png) | ![Error](docs/assets/error.png) |
+| Start | Camera | Result (cm) | Result (ft) | Error |
+| :---: | :---: | :---: | :---: | :---: |
+| <img src="docs/assets/start.png" width="220" /> | <img src="docs/assets/camera.png" width="220" /> | <img src="docs/assets/result_cm.png" width="220" /> | <img src="docs/assets/result_ft.png" width="220" /> | <img src="docs/assets/error.png" width="220" /> |
 
 ## How this was built
 I architected the pipeline, derived the Z-depth parallax math, wrote the TDD test cases (184 passing), and conducted the field validation. I used AI coding agents to generate boilerplate and accelerate development. The AI typed the code; I engineered the system and validated it against ground truth.
