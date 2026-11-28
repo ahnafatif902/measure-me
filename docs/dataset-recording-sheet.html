@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MeasureMe Dataset, field recording sheet</title>
+<style>
+  @page { size: A4 portrait; margin: 12mm; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    font-family: Arial, Helvetica, sans-serif;
+    color: #14181d;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+  .sheet {
+    max-width: 186mm;           /* A4 width minus 12mm margins */
+    margin: 0 auto;
+    background: #fff;
+    padding: 6mm 8mm 4mm;
+  }
+  @media print {
+    .sheet { padding: 0; max-width: none; }
+    .print-hint { display: none; }
+  }
+  h1 {
+    font-size: 15pt;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    margin: 0 0 1mm;
+    text-align: center;
+  }
+  .sub {
+    text-align: center;
+    font-size: 8.5pt;
+    color: #4a5560;
+    margin: 0 0 4mm;
+  }
+  .meta {
+    display: flex;
+    gap: 6mm;
+    font-size: 9pt;
+    margin: 0 0 3.5mm;
+  }
+  .meta div { flex: 1; border-bottom: 1px solid #9aa4ad; padding-bottom: 1mm; }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 9pt;
+    table-layout: fixed;
+  }
+  th, td {
+    border: 0.4mm solid #2c343d;
+    padding: 0.9mm 1.6mm;
+    height: 5.8mm;
+    vertical-align: middle;
+    text-align: center;
+  }
+  thead th {
+    background: #eef1f4;
+    font-size: 9.5pt;
+    height: auto;
+    padding: 1.8mm 1.6mm;
+  }
+  col.c-student { width: 17%; }
+  col.c-real    { width: 21%; }
+  col.c-a4,
+  col.c-wallet,
+  col.c-note    { width: 20.6%; }
+  caption-gap, .rule { height: 0; }
+  .foot {
+    margin-top: 2.5mm;
+    font-size: 7.8pt;
+    color: #4a5560;
+    line-height: 1.45;
+  }
+  .foot b { color: #2c343d; }
+</style>
+</head>
+<body>
+<div class="sheet">
+  <h1>MeasureMe Dataset</h1>
+  <p class="sub">Field recording sheet &mdash; one row per student &middot; record the app estimate (cm) shown on the Result screen, per reference method</p>
+  <p class="print-hint" style="text-align:center;font-size:8pt;color:#5a646e;margin:0 0 3mm;">Print: Ctrl+P &rarr; A4, default margins, no scaling &mdash; fits one page.</p>
+
+  <div class="meta">
+    <div>Date:</div>
+    <div>Tester:</div>
+    <div>Room / camera line:</div>
+  </div>
+
+  <table>
+    <colgroup>
+      <col class="c-student" span="1">
+      <col class="c-real" span="1">
+      <col class="c-a4" span="1">
+      <col class="c-wallet" span="1">
+      <col class="c-note" span="1">
+    </colgroup>
+    <thead>
+      <tr>
+        <th>Student 1</th>
+        <th>Real Height</th>
+        <th>A4 sheet</th>
+        <th>Wallet</th>
+        <th>Notebook</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr><td>Student 1</td><td></td><td></td><td></td><td></td></tr>
+      <tr><td>Student 2</td><td></td><td></td><td></td><td></td></tr>
+      <tr><td>Student 3</td><td></td><td></td><td></td><td></td></tr>
+      <tr><td>Student 4</td><td></td><td></td><td></td><td></td></tr>
+      <tr><td>Student 5</td><td></td><td></td><td></td><td></td></tr>
+      <tr><td>Student 6</td><td></td><td></td><td></td><td></td></tr>
+      <tr><td>Student 7</td><td></td><td></td><td></td><td></td></tr>
+      <tr><td>Student 8</td><td></td><td></td><td></td><td></td></tr>
+      <tr><td>Student 9</td><td></td><td></td><td></td><td></td></tr>
+      <tr><td>Student 10</td><td></td><td></td><td></td><td></td></tr>
+      <tr><td>Student 11</td><td></td><td></td><td></td><td></td></tr>
+      <tr><td>Student 12</td><td></td><td></td><td></td><td></td></tr>
+      <tr><td>Student 13</td><td></td><td></td><td></td><td></td></tr>
+      <tr><td>Student 14</td><td></td><td></td><td></td><td></td></tr>
+      <tr><td>Student 15</td><td></td><td></td><td></td><td></td></tr>
+      <tr><td>Student 16</td><td></td><td></td><td></td><td></td></tr>
+      <tr><td>Student 17</td><td></td><td></td><td></td><td></td></tr>
+      <tr><td>Student 18</td><td></td><td></td><td></td><td></td></tr>
+      <tr><td>Student 19</td><td></td><td></td><td></td><td></td></tr>
+      <tr><td>Student 20</td><td></td><td></td><td></td><td></td></tr>
+      <tr><td>Student 21</td><td></td><td></td><td></td><td></td></tr>
+      <tr><td>Student 22</td><td></td><td></td><td></td><td></td></tr>
+      <tr><td>Student 23</td><td></td><td></td><td></td><td></td></tr>
+      <tr><td>Student 24</td><td></td><td></td><td></td><td></td></tr>
+      <tr><td>Student 25</td><td></td><td></td><td></td><td></td></tr>
+      <tr><td>Student 26</td><td></td><td></td><td></td><td></td></tr>
+      <tr><td>Student 27</td><td></td><td></td><td></td><td></td></tr>
+      <tr><td>Student 28</td><td></td><td></td><td></td><td></td></tr>
+      <tr><td>Student 29</td><td></td><td></td><td></td><td></td></tr>
+      <tr><td>Student 30</td><td></td><td></td><td></td><td></td></tr>
+    </tbody>
+  </table>
+
+  <p class="foot">
+    <b>Real Height:</b> tape/stadiometer to the nearest 0.5 cm, measured before any app shot.
+    <b>Reference columns:</b> app estimate in cm; write <i>F</i> if the Result screen showed fallback
+    (<code>FallbackUsed=true</code>) &mdash; those rows are data, never discarded. One photo per method,
+    object flat against the chest at body depth, all four edges visible.
+  </p>
+</div>
+</body>
+</html>

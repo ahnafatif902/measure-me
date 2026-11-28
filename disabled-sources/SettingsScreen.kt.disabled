@@ -1,0 +1,321 @@
+package com.measureme.app.ui.screens
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.ScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import com.measureme.app.BuildConfig
+import com.measureme.app.MeasureMeViewModel
+import com.measureme.app.data.MeasurementRecord
+import com.measureme.app.data.ValidationStorage
+import com.measureme.app.ui.MmCard
+import com.measureme.app.ui.MmGhostButton
+import com.measureme.app.ui.MmTopBar
+import com.measureme.app.ui.icons.MmIcons
+import com.measureme.app.ui.Mm
+import com.measureme.app.ui.MmSpace
+import com.measureme.app.ui.MmType
+import java.util.Locale
+
+/** Settings — deliberately small. About is always available; the validation
+ * export and raw measurement stats appear only after the version row's
+ * seven-tap developer unlock.
+ */
+@Composable
+fun SettingsScreen(
+    devToolsEnabled: Boolean,
+    historyCount: Int,
+    exportState: MeasureMeViewModel.ExportState,
+    lastResult: MeasureMeViewModel.Result?,
+    lastRecord: MeasurementRecord?,
+    onBack: () -> Unit,
+    onEnableDevTools: () -> Unit,
+    onDisableDevTools: () -> Unit,
+    onExportCsv: () -> Unit,
+) {
+    Column(
+        modifier =
+            .fillMaxSize()
+            .background(Mm.Paper)
+            .windowInsetsPadding(
+                WindowInsets.safeDrawing.only(
+                    WindowInsetsSides.Top + WindowInsetsSides.Horizontal,
+                ),
+            ),
+    ) {
+        Column(
+            modifier =
+                .weight(1f)
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = MmSpace.MD)
+                .padding(bottom = MmSpace.LG),
+        ) {
+            MmTopBar(
+                title = "Settings",
+                onBack = onBack,
+                modifier = Modifier.height(56.dp),
+            )
+
+            Spacer(modifier = Modifier.height(MmSpace.MD))
+
+            SectionLabel("About")
+
+            Spacer(modifier = Modifier.height(MmSpace.XS))
+
+            MmCard(modifier = Modifier.fillMaxWidth()) {
+                VersionRow(onEnableDevTools = onEnableDevTools)
+            }
+
+            if (devToolsEnabled) {
+                Spacer(modifier = Modifier.height(MmSpace.MD))
+
+                SectionLabel("Developer tools")
+
+                Spacer(modifier = Modifier.height(MmSpace.XS))
+
+                DeveloperToolsCard(
+                    historyCount = historyCount,
+                    exportState = exportState,
+                    lastResult = lastResult,
+                    lastRecord = lastRecord,
+                    onExportCsv = onExportCsv,
+                    onDisableDevTools = onDisableDevTools,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun SectionLabel(text: String) {
+    Text(
+        text = text,
+        style = MmType.label.copy(color = Mm.Ink2),
+    )
+}
+
+/** The version value is intentionally unreadable: the unlock is a timing
+ * easter egg, not a visible developer setting. The whole 56 dp row is the
+ * target so it remains usable with a screen reader and at large font sizes.
+ */
+@Composable
+private fun VersionRow(onEnableDevTools: () -> Unit) {
+    val context = LocalContext.current
+    val interaction = remember { MutableInteractionSource() }
+    var taps by remember { mutableStateOf(0) }
+    var lastTap by remember { mutableStateOf(0L) }
+
+    Row(
+        modifier =
+            .fillMaxWidth()
+            .heightIn(min = 56.dp)
+            .clickable(
+                interactionSource = interaction,
+                indication = null,
+            ) {
+                val now = SystemClock.elapsedRealtime()
+                taps = if (now - lastTap > 2000) 1 else taps + 1
+                lastTap = now
+
+                when {
+                    taps >= 7 -> {
+                        onEnableDevTools()
+                        taps = 0
+                        Toast.makeText(
+                            context,
+                            "Developer tools enabled",
+                            Toast.LENGTH_SHORT,
+                        ).show()
+                    }
+
+                    taps >= 4 -> {
+                        Toast.makeText(
+                            context,
+                            "${7 - taps} more taps to enable developer tools",
+                            Toast.LENGTH_SHORT,
+                        ).show()
+                    }
+                }
+            },
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text("Version", style = MmType.body)
+        Spacer(modifier = Modifier.width(1f))
+        Text(
+            text = BuildConfig.NAME,
+            style = MmType.body.copy(color = Mm.Ink2),
+            textAlign = TextAlign.End,
+        )
+    }
+}
+
+@Composable
+private fun DeveloperToolsCard(
+    historyCount: Int,
+    exportState: MeasureMeViewModel.ExportState,
+    lastResult: MeasureMeViewModel.Result?,
+    lastRecord: MeasurementRecord?,
+    onExportCsv: () -> Unit,
+    onDisableDevTools: () -> Unit,
+) {
+    val marginCm = lastRecord?.let { (it.highCm - it.lowCm) / 2.0 }
+    val hasMeasurement = lastResult != null || lastRecord != null
+
+    MmCard(modifier = Modifier.fillMaxWidth()) {
+        MmButton(
+            label = "Export Data",
+            icon = MmIcons.Download,
+            onClick = onExportCsv,
+            enabled = historyCount > 0 &&
+                exportState !is MeasureMeViewModel.ExportState.Exporting,
+            maxLines = 2,
+            modifier = Modifier.fillMaxWidth(),
+        )
+
+        Spacer(modifier = Modifier.height(MmSpace.XS))
+
+        Text(
+            text = savedCountLine(historyCount),
+            style = MmType.body,
+        )
+
+        Spacer(modifier = Modifier.height(MmSpace.XXS))
+
+        Text(
+            text = "Photos and CSV save to ${ValidationStorage.DATA_FOLDER}.",
+            style = MmType.body,
+        )
+
+        when (exportState) {
+            is MeasureMeViewModel.ExportState.Exporting -> {
+                Spacer(modifier = Modifier.height(MmSpace.XXS))
+                Text("Preparing CSV…", style = MmType.body)
+            }
+
+            is MeasureMeViewModel.ExportState.Done -> {
+                Spacer(modifier = Modifier.height(MmSpace.XXS))
+                Text(
+                    text = "CSV: ${ValidationStorage.DATA_FOLDER}/${exportState.fileName}",
+                    style = MmType.body,
+                )
+                Text(
+                    text = "Photos: ${ValidationStorage.DATA_FOLDER}",
+                    style = MmType.body,
+                )
+            }
+
+            is MeasureMeViewModel.ExportState.Failed -> {
+                Spacer(modifier = Modifier.height(MmSpace.XXS))
+                Text(exportState.message, style = MmType.body)
+            }
+
+            is MeasureMeViewModel.ExportState.Idle -> Unit
+        }
+
+        Spacer(modifier = Modifier.height(MmSpace.MD))
+
+        Text(
+            text = "Last measurement",
+            style = MmType.body.copy(fontWeight = FontWeight.SemiBold),
+        )
+
+        Spacer(modifier = Modifier.height(MmSpace.XS))
+
+        if (!hasMeasurement) {
+            Text("No measurements logged yet.", style = MmType.body)
+        } else {
+            DebugRow(
+                label = "Height",
+                value = lastResult?.let { "${it.heightCm} cm" },
+            )
+            DebugRow(
+                label = "Reference object",
+                value = lastResult?.metadataString,
+            )
+            DebugRow(
+                label = "Mode",
+                value = lastResult?.metadataString + " " + lastRecord?.mode,
+            )
+            DebugRow(
+                label = "Margin",
+                value = marginCm?.let {
+                    String.format(Locale.US, "± %.1f cm", it)
+                },
+            )
+            DebugRow(
+                label = "Ground truth",
+                value = lastRecord?.let {
+                    String.format(Locale.US, "%.1f cm", it.groundTruthCm)
+                },
+            )
+            DebugRow(
+                label = "Photo",
+                value = lastRecord?.imageFileName,
+            )
+        }
+
+        Spacer(modifier = Modifier.height(MmSpace.SM))
+
+        Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+            MmGhostButton(
+                label = "Turn off developer tools",
+                onClick = onDisableDevTools,
+            )
+        }
+    }
+}
+
+@Composable
+private fun DebugRow(label: String, value: String) {
+    Row(
+        modifier =
+            .fillMaxWidth()
+            .padding(vertical = MmSpace.XXS),
+        horizontalArrangement = Arrangement.spacedBy(MmSpace.XS),
+        verticalAlignment = Alignment.Top,
+    ) {
+        Text(
+            text = label,
+            style = MmType.body,
+            modifier = Modifier.width(1f),
+        )
+        Text(
+            text = value,
+            style = MmType.body.copy(color = Mm.Ink, fontWeight = FontWeight.Medium),
+            textAlign = TextAlign.End,
+            modifier = Modifier.width(1f),
+        )
+    }
+}
+
+private fun savedCountLine(count: Int): String = when (count) {
+    0 -> "No validation records saved yet."
+    1 -> "1 validation record on this phone."
+    else -> "$count validation records on this phone."
+}

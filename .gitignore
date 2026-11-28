@@ -1,0 +1,94 @@
+# --- Android / Gradle -------------------------------------------------------
+build/
+.gradle/
+.idea/
+*.iml
+local.properties
+captures/
+.externalNativeBuild/
+.cxx/
+
+# --- Python -----------------------------------------------------------------
+__pycache__/
+*.pyc
+.venv/
+venv/
+*.joblib
+models/*.pkl
+
+# --- Web / Node (dependencies and build output) -----------------------------
+node_modules/
+web/dist/
+
+# --- OS files ---------------------------------------------------------------
+.DS_Store
+Thumbs.db
+
+# --- Large binaries ---------------------------------------------------------
+*.apk
+*.aab
+*.onnx
+
+# --- REA reverse-engineering toolchain (installed binaries, not source) -----
+rea-tools/
+rea-work/
+*.task
+# ...except the MediaPipe pose model, which the app loads from assets/ at
+# runtime. Without it in the repo the app cannot detect a person.
+!android/app/src/main/assets/pose_landmarker_full.task
+
+# --- Secrets ----------------------------------------------------------------
+.env
+*.keystore
+*.jks
+keystore.properties
+
+# --- Private media and study data (never commit) ---------------------------
+*.jpg
+*.png
+*.csv
+sample-measurements/
+stamford_dataset/
+# Imported chat transcripts and dropped attachments: private, never source.
+.cloud-attachments/
+qa/artifacts/
+shots/
+# ...except the assets the APK cannot be built or branded without: the debug/
+# sample photo is a drawable the app loads at runtime, and the manifest needs
+# its launcher icons.
+!android/app/src/main/res/drawable-nodpi/sample_photo.jpg
+!android/app/src/main/res/mipmap-*/ic_launcher.png
+
+# Nested git repositories become gitlinks, not source: a clone of this repo
+# could not restore their contents. Keep them as working directories only.
+.agents/plugins/egm/
+.agents/skills/avoid-ai-writing/
+.agents/skills/code-humanizer/
+.agents/skills/humanize-writing/
+.agents/skills/reverse-engineer-anything/
+elephant-goldfish-model/
+
+# --- Tool artifacts ---------------------------------------------------------
+.freebuff/
+
+# --- Large binary downloads (GitHub rejects any file over 100 MB) ---
+*.exe
+*.msi
+*.dmg
+*.iso
+/reference design/deepseek-harness-0.2.2-rc.1-win-x64.exe
+
+# --- AI tooling (never ship) ------------------------------------------------
+.claude/
+.freebuff/
+.agents/
+*.log
+*.tmp
+agent/skills/
+
+# --- local agent output, never shipped ---------------------------------------
+.test/
+opencode.json
+skills-lock.json
+screenshots/*.json
+!docs/assets/*.png

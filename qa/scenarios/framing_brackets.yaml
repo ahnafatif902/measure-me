@@ -1,0 +1,57 @@
+# MeasureMe QA scenario — camera opens and framing brackets appear.
+#
+# Run with the LLM agent path (needs a provider key configured via
+# `droidrun configure` or ANTHROPIC_API_KEY / OPENAI_API_KEY / DEEPSEEK_API_KEY):
+#
+#   droidrun run --device 3a18c8861024 "$(sed -n '/^goal:/,/^steps:/p' qa/scenarios/framing_brackets.yaml)"
+#
+# For the keyless, deterministic path use qa/run_framing_qa.py, which drives the
+# same steps through `droidrun device` primitives and asserts on the UI tree.
+
+name: framing-brackets
+app: com.measureme.app
+device: 3a18c8861024
+
+goal: >
+  Launch MeasureMe, tap "Measure now", verify the camera screen appears, and
+  verify the four white framing brackets are visible around the live preview.
+
+preconditions:
+  - com.measureme.app is installed
+  - camera permission is granted
+  - a pose model is bundled, so the framing analyser can run offline
+
+steps:
+  - action: launch
+    target: com.measureme.app
+    expect: the home screen with a "Measure now" button
+
+  - action: tap
+    target: text "Measure now"
+    expect: the viewfinder replaces the home screen
+
+  - action: assert_visible
+    target: text matching one of
+      - "A little closer. Fill the frame."
+      - "Good. Hold still."
+      - "Step back until your head and feet fit."
+    because: >
+      The hint pill is rendered by the same FramingOverlay composable that draws
+      the four corner brackets, so its presence proves the overlay is composed
+      and laid out over the preview.
+
+  - action: assert_visible
+    target: text "A4 sheet"
+    because: the reference card below the preview proves the camera screen, not
+      a transitional state, is on screen.
+
+  - action: screenshot
+    save_as: qa/artifacts/camera_brackets.png
+    expect: >
+      Four white corner brackets forming a rectangle inset from the screen
+      edges, arms ~30 dp long, above the floating reference card.
+
+success_criteria:
+  - camera screen visible (hint pill + reference card present)
+  - framing brackets visible in the screenshot
+  - no AndroidRuntime FATAL EXCEPTION in logcat since launch

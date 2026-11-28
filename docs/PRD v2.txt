@@ -1,0 +1,133 @@
+MeasureMe, PRD v2: Single-Mode "Wall Check" + Decision Mode
+Version: 2.0 · Date: 2026-10-25 · Status: DRAFT, awaiting approval
+Supersedes: PRD v1 (three-mode scope) · Builds on: v3.x codebase (Wall Check pivot, as-built camera gating)
+Target version: v4.0
+1. Pivot summary
+Accuracy testing killed Modes A and B. The population-proportions estimate (A) and the horizon ruler (B) were the sources of every "rough range" result, every widened margin, and every fallback warning, the parts of the app that felt like guesswork. They are removed.
+MeasureMe v4 is one measurement and one question:
+Tape a 21 cm-wide A4 sheet flat on the wall, stand against it, hold the phone level, and we tell you, within a stated interval, whether you meet your target height.
+- One math path. H_cm = 21.0 · personPx / sheetWidthPx, fronto-parallel wall, person and sheet coplanar. No intrinsics, no camera height, no proportions prior. If the geometry fails, we say exactly why, we never invent a number. The fallback machinery (fallback(), FALLBACK_MARGIN_SCALE, Mode A widening) is deleted, not disabled.
+- One flow. Home (target) → Camera (live gate) → Result (decision). The Capture/preview screen is removed.
+- On-device only. No backend, no accounts, no new dependencies. MediaPipe + OpenCV + CameraX as today.
+This is both an accuracy move and a product move: every screen either helps the user pass the gate or shows a decision.
+2. Principles
+1. Honest or silent. Every displayed number comes from the wall ratio. Failed geometry → typed, friendly error; no substitute estimate.
+2. The gate does the teaching. Live overlay, level lock, and status copy prevent bad captures; errors only fire for what the gate couldn't prevent (gallery photos, odd lighting).
+3. Decisions, not measurements. The result screen answers "do I clear my target?", the interval is the honest answer format.
+4. Deterministic core. Camera math is pure Kotlin, JVM-tested, no Android imports, testable without a device (this stays).
+3. Scope
+3.1 In scope (v4)
+#	Item	Notes
+FR-1	Single mode: Wall Check	Mode picker deleted; enum Mode collapses internally (see §10 migration)
+FR-2	Home = Target Height Input	Job presets + custom cm, persisted
+FR-3	Camera = live A4 gating + level lock	As built in v3.x (§5 specifies deltas from as-built state)
+FR-4	Result = Decision Mode interval test	Clears / FallsShort / PhotoCantDecide (§6)
+FR-5	Gallery path with friendly errors	§7, no EXIF focal length anywhere
+FR-6	One-screen onboarding	§9, first launch only
+FR-7	R8 obfuscated release build	§8; math engine never kept unobfuscated
+FR-8	Validation-study tooling preserved	Dev-tools easter egg, photo capture, CSV export (§11)
+3.2 Deleted (v4)
+- Mode A: GeometryModule, proportions formula, AVERAGE_HEAD_CM/BODY_TO_HEAD_RATIO constants, head-fit quality plumbing that exists only for Mode A scoring.
+- Mode B: HorizonGeometry, camera-height input UI (stepper, presets, MmLevelIndicator usage incl. tilt = null dead preview), cameraHeightCm persistence.
+- Capture screen (Screen.CAPTURE), mode-card radio group, "Lay it flat beside your feet" copy everywhere.
+- GeometryEngine.fallback() and every "Proportions was used instead" string.
+- "Reference" naming residue (labels, CSV semantics, docs) → "Wall Check".
+3.3 Stays untouched
+Validation storage/export (7-column CSV), dev-tools easter egg, MediaPipe pose intake, A4Detector (shared, loose), keepScreenOn + 10 s timer, error-screen framing-guide layout, debug intent hooks (rewired per §10).
+4. The single flow
+[Launch] → (first run: Onboarding §9) → HOME
+HOME "Set your target" ──► CAMERA ── shutter / gallery ──► RESULT
+   ▲                                                          │
+   └──────────── Retake / Choose another photo ◄──────────────┘
+                    (RESULT → CAMERA keeps target)
+4.1 Home, Target Height Input (FR-2)
+- Content: the app name + one honest line ("Measure against your target with an A4 sheet and the wall."), then the target picker:
+- Job presets from the existing cutoff table (JobRequirements): e.g. rows for the Bangladesh services already modeled there, each preset labeled "Police, 5 ft 6 in (168 cm)" style. Per-tab male/female where the table specifies.
+- Custom target: cm input (and ft/in display), bounded 120–235 (matches the plausibility window, a target outside it can never be decided and must be rejected at entry with: "Choose a target between 120 and 235 cm.").
+- Target persisted in the app's existing key-value store (measureme SharedPrefs; no new DataStore dependency, supersedes the earlier DataStore note for this one field).
+- Continue button → Camera. If no target chosen yet, button copies "Continue, you can set a target later" and Result renders the interval only (no verdict) rather than blocking.
+- Sex/age optional-details block: removed (math-inactive in a single-ratio app).
+4.2 Camera, Live A4 Gating & Level Lock (FR-3)
+As-built in v3.x, carried into v4 with these deltas (removals only; the gating math is fixed and now the whole product):
+Element	v4 behavior
+Mode chip	Always "Wall Check" (or hidden entirely, it's now redundant; decide at implementation, default: keep, it anchors the overlay)
+Analyzer	PreviewRefAnalyzer, every 3rd frame, Searching / Weak / Locked, 5-lock / 2-release hysteresis, unchanged
+Overlay	Ghost outlines → green corner L-brackets, unchanged
+Level chip	Rail to ±12°, green zone to the 8° mark, unchanged
+Shutter hard gate	`Locked &&
+Instructions	Sheet-status-aware line set from wallSheetInstruction(), unchanged strings
+Gallery button	Always visible (gallery photos now fully valid, §7)
+Timer	10 s countdown kept (hands-free use)
+Haptics	On lock transition, unchanged
+Shutter → analysis runs immediately under the existing "Reading the photo…" scrim, then jumps to Result. No intermediate review screen.
+4.3 Result, Decision Mode (FR-4)
+The heart of the pivot. Given estimate H, margin m (§7.3), interval [H−m, H+m], and target C with per-preset safety lead ℓ (default 1.0 cm):
+Verdict	Condition	Color	Copy pattern
+Clears(lead)	H−m ≥ C + ℓ	olive/green (Mm.Success)	"You clear {job}, the low end of your range is {lead} cm above the cutoff."
+FallsShort	H+m < C	terracotta (Mm.Accent)	"The top of your range is below the {job} cutoff of {C} cm."
+PhotoCantDecide	cutoff inside [H−m, H+m]	ochre (Mm.AccentPress)	"Too close to call, the cutoff sits inside your range. Retake with better light and a firmer lock to narrow it."
+- Range bar with the cutoff marker; interval honest, never rounded inward.
+- Method line: "Wall Check Model (A4) · Margin ±{m} cm". A collapsible trust line shows the formula trace: 21.0 cm · personPx / sheetPx (+ person/sheet px values).
+- No target set → interval renders, verdict area shows "Set a target to get a verdict", button back to Home.
+- Actions: Retake (→ Camera), Choose photo (→ gallery), Save validation (dev tools only, unchanged).
+- Precise/Rough split (ResultUi) is retired, the interval is always the same format; "precise vs rough" was a Mode A-era concept. RoughReason enum deleted.
+5. Why this guarantees geometry (and kills the slop)
+- The live gate rejects bad geography before capture: wrong aspect (sideways/non-A4), too small, camera off-level. Rejections are visual + tactile, pre-verbal.
+- The still path re-validates independently (solveWall gates: ±40° tilt band, 1.05 long-side dominance, 1.20–1.65 ratio window, PLAUSIBILITY window 120–235 cm) and returns a typed rejection, no fallback exists anymore.
+- A non-fronto-parallel camera reads a compressed sheet ratio; the ratio window doubles as a pitch proxy (cos-foreshortening below 1.20 ≈ >32° pitch → rejected as NOT_A4). The window is the calibration surface the 30-person study tunes (§7.4).
+6. Error taxonomy (all friendly, non-technical)
+Galley/self-check errors (MeasureError layout as today; copy below is final):
+Situation	Live (prevented before capture)	Gallery / still failure copy
+No sheet found	ghosts + hint	"We couldn't find the A4 sheet in this photo. Make sure it's flat against the wall next to you, portrait, with all four corners visible."
+Sideways paper	Weak chip + hint	"The sheet in this photo is sideways. Set it portrait, long side vertical, and try again."
+Not the A4 (another rectangle)	Weak chip	"That shape isn't an A4 sheet. Use a plain white sheet against the wall next to you and try again."
+Corners unreadable	Weak chip	"The sheet's edges are unclear in this photo. Hold the phone level and shoot straight at the wall."
+Person not found / cropped	framing guide	existing strings kept
+Sheet + person inconsistent (result outside 120–235)	, 	"The sheet and your body don't read as on the same wall. Stand with your back against the wall and the sheet beside you, then try again."
+Photo unreadable / too dark	, 	existing strings kept
+Rules from v1 error-copy policy carry over: one specific, fixable reason; no internal jargon (no "quad", "homography", "intrinsics"); each error keeps ≥1 routing keyword (sheet, a4, wall, feet, head, …) so ErrorScreen.fromMessage keeps mapping them to the right framing guide.
+7. Gallery upload fix (FR-5)
+The v3 pivot already did the heavy lifting: the wall ratio needs no focal length (camera factors cancel in the coplanar 2D ratio), so the former "missing camera info" gallery wall is gone by construction. v4 formalizes it:
+1. No EXIF dependency anywhere. ImageCaptureModule may stop extracting focal length entirely (dead for all modes now). EXIF rotation handling stays (test matrix: JPEG with EXIF 90/270, EXIF-free screenshots, PNG, HEIC-if-decodable).
+2. One intake path. Gallery pick and shutter produce the same bitmap → same analyzer → same decision. No separate "gallery mode".
+3. Typed failure, friendly copy, §6 table; nothing falls back to a substitute estimate.
+4. Gallery QA matrix (study + manual): wall sheet at 1.5–3 m, sheet 30–150% of frame height, dim room, wallpaper-patterned walls, glass/TV surfaces, tiled background (tile grid must NOT be accepted, ratio gate verifies), old floor-style photo (must be rejected with the sideways/error copy).
+Honest note carried into the study: on a pitched gallery photo the body's projection compresses (≈1−cos θ underestimate) while the sheet width doesn't, the ratio window bounds θ but looser than the live 8° gate. If the study shows gallery bias beyond the margin, v4.1 ships a pitch-from-aspect correction (cos θ ≈ ratio/√2 inside the window, multiply personPx accordingly), designed, but off by default until the study proves it.
+7.1 Margin model (unchanged numbers, now the only ones)
+m = max(3, H · 0.035 · (1 + (92 − quality)/92)), 3.5% base covering wall-plane parallax + landmark noise, widened by photo-quality factor. The study validates that P95 error ≤ m.
+8. App security & moat (FR-7)
+Build: release builds get minifyEnabled=true, shrinkResources=true, full R8 mode (AGP default).
+- Keep rules, deliberately narrow. Consumer rules ship with CameraX/Compose/AndroidX/MediaPipe/OpenCV, so we add nothing for them. Our own additions: MediaPipe JNI-adjacent callbacks (if introspection shows any), and -dontwarn odds and ends only. Nothing in our pipeline/capture/detect packages is kept, those (including WallCheck, gates, solveWall) get obfuscated names.
+- Constants as IP, honestly handled. The study-calibrated numbers, ratio window, tilt band, pitch hysteresis (8°/7°), lock counts, the margin model, are the tuning surface. R8's optimizer inlines const val, so they'll be moved out of const into internal non-inlinable holders (or encoded arithmetic) so the mapping file alone doesn't spell out the magic numbers. No calibration strings in strings.xml or logs.
+- String hygiene: engine diagnostics (engine.diagnostics) logged only under dev tools; assumenosideeffects strips Log.v/d in release.
+- Mapping file custody: mapping.txt never ships; retained privately for crash deobfuscation only.
+- Honest moat statement: obfuscation is deterrence, not encryption. The defensible IP is the combination: study-tuned constants + the decision-threshold policy (leads per service) + the UX that enforces fronto-parallel capture. Legal/service-level protections (Play App Signing, private repo) back it; the PRD won't oversell R8.
+9. Onboarding (FR-6), one screen, first launch
+Why: the single most common first-run question is "why a sheet of paper?", answer once, at the top, in plain language.
+Layout: full-screen, brand header, one illustration (phone level, person, A4 on wall):
+- H1: "One sheet of paper is your ruler."
+- Body: "Depth sensors like LiDAR are expensive and only on a few phones. A plain A4 sheet is exactly 21.0 cm wide, and it's free on every phone. Tape it to the wall beside you, stand against the wall, hold the phone level. Geometry does the rest."
+- Button: "Got it" → Home, target input first.
+Persistence: onboardingSeenV4 in the existing store; shown once (also after mode migration on update, because the interaction changed fundamentally). Full TalkBack labels; reduced-motion respects the existing rememberReducedMotion.
+10. Migration & rollout
+- v4.0 (next APK after approval): single mode; onboarding shows once; persisted target; old prefs keys (mode, cameraHeightCm) ignored/safely dropped; --es debug_mode reference|horizon|proportions all clamp to Wall Check (debug extras preserved for HUD testing only).
+- Sample/debug photo: the bundled sample was shot for the floor flow; it must be re-shot or replaced for the wall flow (a valid wall photo for JUnit-free smoke checks), flagged as an implementation task requiring one of your photos.
+- CSV study format: stays 7-column for continuity. Proposal (needs your sign-off): add Target_cm + Verdict in v4.1 once Decision Mode is on every result row, 9 columns, history rows upgrade cleanly.
+11. Validation study → calibration constants (the 30-person study)
+The wall constants are promoted from "reasonable defaults" to study-owned calibration:
+Constant	Role	Study decision
+PORTRAIT_RATIO_MIN/MAX (1.20/1.65)	pitch/bad-sheet rejection	widen to catch real tilt; re-derive NOT_A4 false-positive rate vs doors/tiles
+PORTRAIT_MAX_TILT_DEG (40)	sideways gate	study tilt tolerance vs error
+pitch gate 8° (exit 7°)	fronto-parallel enforcement	confirm with cos-error data
+LOCK_FRAMES/UNLOCK_FRAMES (5/2)	live UX hysteresis	lock latency vs flicker
+MIN_SHEET_WIDTH_FRACTION (0.045)	working range	px-noise floor per resolution
+REFERENCE_ERROR_FRACTION (0.035) + quality factor	margin model	P95 coverage proof
+Verdict lead ℓ per preset	decision policy	from service cutoff strictness (your domain input)
+Protocol per participant (30 N): three ground-truth stadiometer/tape measurements; then 5–8 wall photos each varying distance (1.5–3 m), phone height, lighting, plus 2 gallery-style photos shot by another person; every photo retained via the existing validation tooling (photo + CSV row). Acceptance: ≥90% of photos within margin; zero mode-A-style silent fallbacks by construction.
+12. Risks
+Risk	Mitigation
+No fallback = harder failures on glossy/reflective "sheets"	Study the failure taxonomy; friendly copy + framing guide; ratio gate tuned
+Gallery pitch bias (§7 honest note)	Bounded by ratio window; correction shipped only if study proves need
+Gravity-sensor-less devices	Hard gate + explanatory copy (accepted trade-off, per accuracy-first)
+Deleting Modes A/B breaks debug/tests	Debug extras remap; JVM suites keep wall-only coverage; old test classes pruned with the code
+App feel suddenly stricter	Onboarding sets expectations; overlay teaches before it rejects

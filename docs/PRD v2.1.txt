@@ -1,0 +1,73 @@
+MeasureMe, PRD v2.1: Single-Mode "Wall Check" + Decision Mode
+Version: 2.1 · Date: 2026-10-25 · Status: APPROVED (design pivots applied)  
+Supersedes: PRD v2 · Builds on: v3.x codebase (Wall Check pivot, as-built camera gating)  
+Target version: v4.0
+1. Pivot summary
+Accuracy testing killed Modes A and B. ... (unchanged)
+Two design pivots override prior sections effective immediately:
+- P1, Kill the Presets: The "Police" and "BGB" preset cards are removed from Home. The app relies solely on the custom "Target Height" cm input (120–235 cm).
+- P2, Kill the Silhouette Slop: The dashed human silhouette on the Camera/Error screens is replaced by a clean, solid, minimal user avatar icon in the #F4F1EA / #B4451C design language.
+3. Scope
+3.1 In scope (v4) (unchanged table, FR-2 note updated)
+| FR-2 | Home = Target Height Input | Custom cm input only (presets removed); persisted |
+4. The single flow
+Launch → (first run: Onboarding §9) → HOME  
+HOME "Set your target" ──► CAMERA ── shutter / gallery ──► RESULT  
+   ▲                                                          │  
+   └──────────── Retake / Choose another photo ◄──────────────┘  
+                  (RESULT → CAMERA keeps target)
+4.1 Home, Target Height Input (FR-2) REVISED
+- Content: the app name + one honest line ("Measure against your target with an A4 sheet and the wall."), then the Target Height input as the primary entry point:
+- Custom target: cm input (and ft/in display), bounded 120–235 (matches the plausibility window, a target outside it can never be decided and must be rejected at entry with: "Choose a target between 120 and 235 cm.").
+- No preset standards. The Police / BGB preset cards are deleted; there is no preset picker or standard-selection UI. The custom cm field is the single target mechanism.
+- Target Height input remains prominent, placed directly under the honest line and above the Continue button.
+- Target persisted in the app's existing key-value store (measureme SharedPrefs; no new DataStore dependency, supersedes the earlier DataStore note for this one field).
+- Continue button → Camera. If no target chosen yet, button copies "Continue, you can set a target later" and Result renders the interval only (no verdict) rather than blocking.
+- Sex/age optional-details block: removed (math-inactive in a single-ratio app).
+4.2 Camera, Live A4 Gating & Level Lock (FR-3) REVISED overlay row
+Element	v4 behavior
+Mode chip	Always "Wall Check" (default keep)
+Analyzer	PreviewRefAnalyzer, every 3rd frame, Searching / Weak / Locked, 5-lock / 2-release hysteresis, unchanged
+Overlay	Green corner L-brackets once Locked, unchanged
+Level chip	Rail to ±12°, green zone to the 8° mark, unchanged
+Shutter hard gate	Locked && ..., unchanged
+Instructions	Sheet-status-aware line set from wallSheetInstruction(), unchanged strings
+Gallery button	Always visible (gallery photos now fully valid, §7)
+Timer	10 s countdown kept (hands-free use)
+Haptics	On lock transition, unchanged
+Framing guide (Error screens)	Dashed human silhouette removed; replaced by a minimal solid user avatar icon (#F4F1EA / #B4451C)
+Shutter → analysis	Runs immediately under "Reading the photo…" scrim, then jumps to Result. No intermediate review screen.
+4.3 Result, Decision Mode (FR-4)
+(unchanged)
+5. Why this guarantees geometry (and kills the slop)
+(unchanged)
+6. Error taxonomy (all friendly, non-technical)
+(unchanged table)
+7. Gallery upload fix (FR-5)
+(unchanged)
+7.1 Margin model (unchanged)
+8. App security & moat (FR-7)
+(unchanged)
+9. Onboarding (FR-6), one screen, first launch REVISED illustration
+Why: the single most common first-run question is "why a sheet of paper?", answer once, at the top, in plain language.
+Layout: full-screen, brand header, one illustration (phone level, minimal solid user avatar icon, A4 on wall):
+- H1: "One sheet of paper is your ruler."
+- Body: "Depth sensors like LiDAR are expensive and only on a few phones. A plain A4 sheet is exactly 21.0 cm wide, and it's free on every phone. Tape it to the wall beside you, stand against the wall, hold the phone level. Geometry does the rest."
+- Button: "Got it" → Home, target input first.
+Persistence: onboardingSeenV4 in the existing store; shown once (also after mode migration on update, because the interaction changed fundamentally). Full TalkBack labels; reduced-motion respects the existing rememberReducedMotion.
+10. Migration & rollout
+(unchanged)
+11. Validation study → calibration constants (the 30-person study)
+(unchanged)
+12. Risks
+(unchanged, plus:)
+| Removing presets narrows target entry to one path | Users who expected a standard must type a custom value; mitigated by the prominent cm input and ft/in display |
+| Removing the dashed silhouette changes the framing-guide metaphor | Avatar icon is neutral and premium; copy still names the specific failing zone (sheet, head, feet, tilt, light) |
+13. Design pivots applied in v2.1 NEW
+1. Kill the Presets (P1): Home now shows only the custom Target Height input. Section 4.1 rewritten; JobStandards preset filtering and PRESET_POLICE / PRESET_BGB constants removed from HomeScreen.kt.
+2. Kill the Silhouette Slop (P2): The dashed body outline in ErrorScreen.FramingGuide and the dashed A4 ghosts in CameraScreen.WallRefOverlay are replaced by a minimal solid user avatar icon matching #F4F1EA / #B4451C. Section 4.2 and Section 9 updated accordingly.
+What this means for the code (for reference)
+- HomeScreen.kt: delete the presets block, presetId state, ModeCard preset loop, the PRESET_POLICE/PRESET_BGB constants, and the JobStandard/JobStandards import. Keep customText, the MmCard CUSTOM TARGET block, the cm bounds check (120–235), and the Continue button copy.
+- ErrorScreen.kt FramingGuide: remove the drawCircle/drawPath dashed-body geometry (§483–534) and its accentDash/dash PathEffects; draw a solid avatar icon instead.
+- CameraScreen.kt drawSheetGhosts: replace PathEffect.dashPathEffect dashed A4 rectangles with a solid avatar-style indicator (or remove if no longer needed).
+- MmIcons.kt: add a solid-filled Avatar/PersonSolid ImageVector in Mm.Accent (#B4451C) on Mm.Paper (#F4F1EA).
