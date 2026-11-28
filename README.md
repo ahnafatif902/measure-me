@@ -1,6 +1,6 @@
 # MeasureMe 📏
 
-**An Android app that estimates height from a single photo using MediaPipe 3D pose, OpenCV, and Z-depth parallax correction. No LiDAR required.**
+**An Android app that estimates height from a single photo using MediaPipe 3D pose, OpenCV, and Z-depth parallax correction. No LiDAR or ARCore required.**
 
 ## The Problem
 Single-image height estimation is ill-posed. A 150 cm person close to the lens and a 190 cm person farther away can produce the same silhouette. Without something known in the scene, scale is ambiguous. Most apps solve this using LiDAR or ARCore, which excludes low-end Android devices.
