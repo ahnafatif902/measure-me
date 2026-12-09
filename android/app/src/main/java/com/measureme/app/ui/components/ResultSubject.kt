@@ -2,9 +2,7 @@ package com.measureme.app.ui.components
 
 import android.content.Context
 import android.graphics.Bitmap
-import android.graphics.Rect
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -19,87 +17,47 @@ import com.google.mediapipe.tasks.vision.poselandmarker.PoseLandmarker
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlin.math.hypot
-import kotlin.math.max
-import kotlin.math.roundToInt
 
 /**
- * Presentation-only crop registration for the result portrait.
- *
- * The measurement pipeline owns the number; this helper only finds the head
- * and heel in the already-captured still so the photo can be cropped to the
- * body for the hero composition. It never feeds anything back into the
- * measurement, CSV or ViewModel.
- *
- * Tier 1 is a plain crop: [crownY] − 2.5 % to [heelY] + 2 % of the person's
- * pixel span, clipped by the card. If the on-device pose pass cannot produce
- * honest anchors, the fallback crop trims only the outer 3 % of the frame, so
- * the screen still renders instead of waiting or failing.
- *
- * Derived bitmaps are held only by this composition and recycled on exit.
+ * Where the body sits inside the captured frame, as 0..1 fractions of the
+ * photo: the body axis [x], the crown and the soles. The result screen draws
+ * its bracket and tape from these; they never feed anything back into the
+ * measurement, the CSV or the ViewModel.
+ */
+internal data class SubjectAnchors(
+    val x: Float = 0.5f,
+    val crownY: Float = 0.10f,
+    val feetY: Float = 0.90f,
+)
+
+/**
+ * [SubjectAnchors] for [photo]: one on-device pose pass on a background
+ * thread. The 10 %–90 % placeholder is ready on the first frame, so the screen
+ * never waits on the model and still renders if it fails.
  */
 @Composable
-internal fun rememberSubjectPhoto(photo: Bitmap?): Bitmap? {
+internal fun rememberSubjectAnchors(photo: Bitmap?): SubjectAnchors {
     val context = LocalContext.current
     val inPreview = LocalInspectionMode.current
-
-    // The fallback is ready on the first frame: the portrait never pops in
-    // from an empty card while the pose pass is still running.
-    val fallback = remember(photo) {
-        photo?.let { source ->
-            runCatching { crop(source, fallbackBounds(source)) }.getOrNull()
-        }
-    }
-    val derived = remember(photo) { mutableSetOf<Bitmap>() }
-    var subject by remember(photo) { mutableStateOf(fallback) }
+    var anchors by remember(photo) { mutableStateOf(SubjectAnchors()) }
 
     LaunchedEffect(photo, inPreview) {
         val source = photo ?: return@LaunchedEffect
-        fallback?.let(derived::add)
         if (inPreview || source.isRecycled) return@LaunchedEffect
-
-        val bounds = withContext(Dispatchers.Default) {
-            runCatching { detectBodyBounds(context, source) }.getOrNull()
-        } ?: return@LaunchedEffect
-        if (source.isRecycled) return@LaunchedEffect
-
-        val better = withContext(Dispatchers.Default) {
-            runCatching { crop(source, bounds) }.getOrNull()
-        } ?: return@LaunchedEffect
-        derived += better
-        subject = better
-    }
-
-    DisposableEffect(photo) {
-        onDispose {
-            derived.forEach { bitmap ->
-                if (!bitmap.isRecycled) bitmap.recycle()
-            }
-            derived.clear()
+        val detected = withContext(Dispatchers.Default) {
+            runCatching { detectAnchors(context, source) }.getOrNull()
         }
+        if (detected != null && !source.isRecycled) anchors = detected
     }
-    return subject
-}
-
-private fun fallbackBounds(bitmap: Bitmap): Rect {
-    val top = (bitmap.height * 0.03f).roundToInt()
-    val bottom = (bitmap.height * 0.985f).roundToInt()
-    return Rect(0, top, bitmap.width, bottom.coerceIn(top + 1, bitmap.height))
-}
-
-private fun crop(source: Bitmap, bounds: Rect): Bitmap {
-    val left = bounds.left.coerceIn(0, source.width - 1)
-    val top = bounds.top.coerceIn(0, source.height - 1)
-    val right = bounds.right.coerceIn(left + 1, source.width)
-    val bottom = bounds.bottom.coerceIn(top + 1, source.height)
-    return Bitmap.createBitmap(source, left, top, right - left, bottom - top)
+    return anchors
 }
 
 /**
- * Run the bundled pose model once, on a background thread, and turn the face
- * and foot landmarks into a vertical crop. Returns null on any failure; the
- * caller keeps the fallback.
+ * Run the bundled pose model once and turn the face, hip and foot landmarks
+ * into the crown, soles and body axis. Returns null on any failure; the caller
+ * keeps the placeholder.
  */
-private fun detectBodyBounds(context: Context, bitmap: Bitmap): Rect? {
+private fun detectAnchors(context: Context, bitmap: Bitmap): SubjectAnchors? {
     val options = PoseLandmarker.PoseLandmarkerOptions.builder()
         .setBaseOptions(
             BaseOptions.builder()
@@ -129,8 +87,8 @@ private fun detectBodyBounds(context: Context, bitmap: Bitmap): Rect? {
         if (eyeSpacing < 1f) return null
 
         // Head height from the interpupillary distance (0.28 of head height),
-        // then the canonical eye depth (0.47 of head height). This is the same
-        // anchor the measurement uses; here it is only a crop line.
+        // then the canonical eye depth (0.47 of head height). Same anchor the
+        // measurement uses; here it only positions the bracket.
         val headPx = (eyeSpacing / 0.28f).coerceIn(h * 0.06f, h * 0.24f)
         var crown = eyeY - 0.47f * headPx
         val faceTop = listOf(0, 2, 5, 7, 8, 9, 10)
@@ -151,12 +109,14 @@ private fun detectBodyBounds(context: Context, bitmap: Bitmap): Rect? {
             ?: return null
 
         if (ground <= crown) return null
-        val span = ground - crown
-        if (span < h * 0.25f) return null
+        if (ground - crown < h * 0.25f) return null
 
-        val top = (crown - span * 0.025f).coerceIn(0f, h - 2f)
-        val bottom = (ground + span * 0.02f).coerceIn(top + 1f, h)
-        return Rect(0, top.roundToInt(), bitmap.width, bottom.roundToInt())
+        val hipX = (x(23) + x(24)) / 2f
+        return SubjectAnchors(
+            x = (hipX / w).coerceIn(0.15f, 0.85f),
+            crownY = (crown / h).coerceIn(0f, 1f),
+            feetY = (ground / h).coerceIn(0f, 1f),
+        )
     } finally {
         landmarker.close()
     }

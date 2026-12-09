@@ -2,7 +2,6 @@ package com.measureme.app.ui.screens
 
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
-import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
@@ -17,16 +16,14 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
@@ -59,18 +56,14 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
@@ -81,8 +74,8 @@ import com.measureme.app.UserCalibration
 import com.measureme.app.ui.components.MmIconButton
 import com.measureme.app.ui.components.PaperCard
 import com.measureme.app.ui.components.PaperPillButton
-import com.measureme.app.ui.components.ResultSceneBackground
 import com.measureme.app.ui.components.rememberReducedMotion
+import com.measureme.app.ui.components.rememberSubjectAnchors
 import com.measureme.app.ui.icons.MmIcons
 import com.measureme.app.ui.theme.Mm
 import com.measureme.app.ui.theme.MmSpace
@@ -93,14 +86,14 @@ import java.util.Locale
 import kotlin.math.roundToInt
 
 /**
- * The answer as a height portrait: one point estimate and a physical tape in
- * the top band, the captured person filling the page below, and the only
- * primary action ([PaperPillButton] "Measure again") at the bottom.
+ * The answer as a measurement instrument: the captured person is the page, a
+ * terracotta bracket runs from crown to soles, and the reading floats in a pill
+ * just above the head. A translucent tape climbs the right edge from the soles,
+ * scaled by the body itself, so its marker dot lands on the crown at exactly
+ * the estimated height.
  *
- * The scene is painted once behind everything. The reading and tape share the
- * top band; the photo gets all the remaining height with [ContentScale.Fit],
- * so the head and feet stay inside the frame no matter the camera aspect.
- * Nothing in the photo is interactive.
+ * The photo is drawn with [ContentScale.Fit], never cropped. Dark scrims at the
+ * top and bottom edges carry the chrome; the middle stays untouched.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -129,6 +122,17 @@ fun ResultScreen(
     )
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val scope = rememberCoroutineScope()
+    val reduced = rememberReducedMotion()
+    var entered by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) { entered = true }
+
+    // The digits count up once, on the same curve the old hero used.
+    val reveal by animateFloatAsState(
+        targetValue = if (entered) 1f else 0f,
+        animationSpec = if (reduced) snap() else tween(durationMillis = 700),
+        label = "heroReveal",
+    )
+    val shownCm = countUpCm(ui.estCm, if (reduced) 1f else reveal)
 
     fun openFromSheet(action: () -> Unit) {
         scope.launch {
@@ -138,125 +142,104 @@ fun ResultScreen(
         }
     }
 
-    Box(
+    val hasWarning =
+        result.fallbackUsed ||
+            result.outlierConflict ||
+            result.agreementWarning ||
+            result.armExtended ||
+            result.paperQuality == PaperQuality.SOFT ||
+            !result.warning.isNullOrBlank()
+
+    Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(Mm.Paper),
+            .background(Mm.Paper)
+            .systemBarsPadding()
+            .padding(horizontal = MmSpace.Screen)
+            .padding(top = MmSpace.XS, bottom = MmSpace.MD),
     ) {
-        ResultSceneBackground()
+        // Wordmark, details, and the unit. Nothing else competes up here.
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = "MeasureMe",
+                style = MmType.wordmark,
+                maxLines = 1,
+            )
+            Spacer(Modifier.weight(1f))
+            MmIconButton(
+                icon = MmIcons.Info,
+                contentDescription = "Details",
+                onClick = { showDetails = true },
+            )
+            Spacer(Modifier.width(MmSpace.XS))
+            UnitToggle(
+                selected = unit,
+                onSelect = { unit = it },
+            )
+        }
 
-        val hasWarning =
-            result.fallbackUsed ||
-                result.outlierConflict ||
-                result.agreementWarning ||
-                result.armExtended ||
-                result.paperQuality == PaperQuality.SOFT ||
-                !result.warning.isNullOrBlank()
+        Spacer(Modifier.height(MmSpace.Gap))
 
-        BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
-            // The reading and tape stay a fixed, generous band at the top; the
-            // photo takes every dp that is left. The band follows the screen
-            // height so short phones do not lose their photo area.
-            val topHeight = (maxHeight * 0.25f).coerceIn(190.dp, 220.dp)
-
-            Column(
+        // Portrait left, tape right. Both take the row's full height.
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .weight(1f),
+            horizontalArrangement = Arrangement.spacedBy(MmSpace.Gap),
+        ) {
+            PhotoCard(
+                photo = photo,
+                ui = ui,
+                shownCm = shownCm,
                 modifier = Modifier
-                    .fillMaxSize()
-                    .systemBarsPadding()
-                    .padding(horizontal = MmSpace.Screen)
-                    .padding(top = MmSpace.Gap, bottom = MmSpace.Gap),
+                    .weight(0.6f)
+                    .fillMaxHeight(),
+            )
+            Ruler(
+                ui = ui,
+                markerCm = ui.estCm.toFloat(),
+                modifier = Modifier
+                    .weight(0.4f)
+                    .fillMaxHeight(),
+            )
+        }
+
+        // One short line, only when something is off. No method, no headings.
+        if (hasWarning) {
+            Spacer(Modifier.height(MmSpace.Gap))
+            Card(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .wrapContentHeight(),
+                colors = CardDefaults.cardColors(
+                    containerColor = Mm.WarningContainer,
+                    contentColor = Mm.WarningInk,
+                ),
+                shape = MaterialTheme.shapes.medium,
             ) {
-                // ---- unit + details --------------------------------------
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(
-                        text = "MeasureMe",
-                        style = MmType.wordmark,
-                        maxLines = 1,
-                    )
-                    Spacer(Modifier.weight(1f))
-                    MmIconButton(
-                        icon = MmIcons.Info,
-                        contentDescription = "Details",
-                        onClick = { showDetails = true },
-                    )
-                    Spacer(Modifier.width(MmSpace.XS))
-                    UnitToggle(
-                        selected = unit,
-                        onSelect = { unit = it },
-                    )
-                }
-
-                Spacer(Modifier.height(MmSpace.XS))
-
-                // ---- point estimate + tape --------------------------------
-                ReadingHeader(
-                    ui = ui,
+                Text(
+                    text = shortWarning(result),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(topHeight),
-                )
-
-                Spacer(Modifier.height(MmSpace.SM))
-
-                // ---- the photo, fitted, never cropped ---------------------
-                PhotoStage(
-                    photo = photo,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .weight(1f),
-                )
-
-                Spacer(Modifier.height(MmSpace.Gap))
-
-                // The soft paper tier is a yellow warning, not a quiet note:
-                // the reading is valid, it just claims a wider range. A real
-                // Material 3 card that wraps its own height, with no maxLines,
-                // so the sentence can never clip.
-                if (result.paperQuality == PaperQuality.SOFT) {
-                    Card(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .wrapContentHeight(),
-                        colors = CardDefaults.cardColors(
-                            containerColor = Mm.WarningContainer,
-                            contentColor = Mm.WarningInk,
-                        ),
-                        shape = MaterialTheme.shapes.medium,
-                    ) {
-                        Text(
-                            text = explanationFor(result),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(16.dp),
-                            style = MaterialTheme.typography.bodyMedium.copy(lineHeight = 22.sp),
-                            color = Mm.WarningInk,
-                        )
-                    }
-                } else {
-                    Text(
-                        text = explanationFor(result),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = if (hasWarning) Mm.WarningInk else Mm.Ink2,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
-
-                Spacer(Modifier.height(MmSpace.Gap))
-
-                PaperPillButton(
-                    label = "Measure again",
-                    onClick = onMeasureAgain,
-                    modifier = Modifier.fillMaxWidth(),
-                    filled = true,
-                    textStyle = MmType.button.copy(fontSize = 17.sp, lineHeight = 22.sp),
-                    minHeight = 56.dp,
+                        .padding(horizontal = 16.dp, vertical = 12.dp),
+                    style = MmType.body2.copy(color = Mm.WarningInk),
                 )
             }
         }
+
+        Spacer(Modifier.height(MmSpace.Gap))
+
+        PaperPillButton(
+            label = "Measure again",
+            onClick = onMeasureAgain,
+            modifier = Modifier.fillMaxWidth(),
+            filled = true,
+            textStyle = MmType.button.copy(fontSize = 17.sp, lineHeight = 22.sp),
+            minHeight = 56.dp,
+        )
     }
 
     if (showDetails) {
@@ -343,219 +326,144 @@ private data class ResultUiState(
 )
 
 // ---------------------------------------------------------------------------
-// Reading band: point estimate on the left, physical tape on the right
+// Portrait: the frame in a card, the bracket, and the reading pill
 // ---------------------------------------------------------------------------
 
 @Composable
-private fun ReadingHeader(
+private fun PhotoCard(
+    photo: Bitmap?,
     ui: ResultUiState,
+    shownCm: Int,
     modifier: Modifier = Modifier,
 ) {
-    val density = LocalDensity.current
-    val inspection = LocalInspectionMode.current
-    val reduced = rememberReducedMotion()
-    var entered by remember { mutableStateOf(false) }
-    LaunchedEffect(Unit) { entered = true }
+    val anchors = rememberSubjectAnchors(photo)
+    val bitmap = remember(photo) { photo?.asImageBitmap() }
 
-    val visible = inspection || entered
-    val marker by animateFloatAsState(
-        targetValue = if (visible) ui.estCm.toFloat() else 0f,
-        animationSpec = if (reduced || inspection) {
-            snap()
-        } else {
-            tween(durationMillis = 700, easing = CubicBezierEasing(0.2f, 0f, 0f, 1f))
-        },
-        label = "rulerMarker",
-    )
-    val heroAlphaRaw by animateFloatAsState(
-        targetValue = if (visible) 1f else 0f,
-        animationSpec = if (reduced || inspection) snap() else tween(350),
-        label = "heroText",
-    )
-    val heroAlpha = if (inspection) 1f else heroAlphaRaw
-
-    // The digits and the needle share one curve and one duration, so the
-    // number counts up and the marker rises into place on the same frame.
-    val revealRaw by animateFloatAsState(
-        targetValue = if (visible) 1f else 0f,
-        animationSpec = if (reduced || inspection) {
-            snap()
-        } else {
-            tween(durationMillis = 700, easing = CubicBezierEasing(0.2f, 0f, 0f, 1f))
-        },
-        label = "heroReveal",
-    )
-    val reveal = if (inspection || reduced) 1f else revealRaw
-    // contentDescription below keeps the final value, so TalkBack announces
-    // the measurement once instead of every intermediate centimetre.
-    val shownCm = countUpCm(ui.estCm, reveal)
-
-    BoxWithConstraints(
-        modifier = modifier.clearAndSetSemantics {
-            contentDescription = readingContentDescription(ui)
-        },
+    Card(
+        // No semantics here: clearing on the card would wipe the pill's reading.
+        modifier = modifier,
+        shape = RoundedCornerShape(24.dp),
+        colors = CardDefaults.cardColors(containerColor = Mm.Inset),
     ) {
-        val bandHeight = maxHeight
-        val rulerMax = rulerMaxCm(ui.estCm)
-        val dpPerCm = bandHeight / rulerMax.toFloat()
-        val heroSize = heroFontSize(
-            isFt = ui.unit == HeightUnit.Ft,
-            compact = bandHeight < 205.dp,
-            fontScale = density.fontScale,
-        )
-
-        Row(
-            modifier = Modifier.fillMaxSize(),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Column(
-                modifier = Modifier
-                    .weight(1f)
-                    .padding(end = MmSpace.Gap)
-                    .graphicsLayer { alpha = heroAlpha },
-            ) {
-                Text(
-                    text = "Estimated height \u00B7 ${ui.unit.label}",
-                    style = MmType.label.copy(
-                        fontSize = 12.sp,
-                        lineHeight = 16.sp,
-                        letterSpacing = 0.08.em,
-                        color = Mm.Ink2,
-                    ),
-                    maxLines = 1,
+        BoxWithConstraints(Modifier.fillMaxSize()) {
+            if (bitmap != null) {
+                // Crop trims the studio background, never the person: the card
+                // is taller than the frame is wide, so only width is lost.
+                Image(
+                    bitmap = bitmap,
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize(),
                 )
 
-                Spacer(Modifier.height(2.dp))
-
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        text = readingText(ui, shownCm),
-                        style = MmType.resultNumberPrecision.copy(
-                            fontSize = heroSize,
-                            lineHeight = heroSize,
-                            color = Mm.Ink,
-                            fontFeatureSettings = "tnum, lnum",
-                        ),
-                        maxLines = 1,
-                        softWrap = false,
-                        overflow = TextOverflow.Clip,
-                        modifier = Modifier.alignByBaseline(),
-                    )
-                    if (ui.unit == HeightUnit.Cm) {
-                        Spacer(Modifier.width(6.dp))
-                        Text(
-                            text = "cm",
-                            style = MmType.resultUnit,
-                            maxLines = 1,
-                            modifier = Modifier.alignByBaseline(),
-                        )
-                    }
+                Canvas(Modifier.fillMaxSize()) {
+                    val x = anchors.x * size.width
+                    val crown = anchors.crownY * size.height
+                    val feet = anchors.feetY * size.height
+                    val cap = 12.dp.toPx()
+                    val stroke = 3.dp.toPx()
+                    drawLine(Mm.Accent, Offset(x, crown), Offset(x, feet), stroke, StrokeCap.Round)
+                    drawLine(Mm.Accent, Offset(x - cap, crown), Offset(x + cap, crown), stroke, StrokeCap.Round)
+                    drawLine(Mm.Accent, Offset(x - cap, feet), Offset(x + cap, feet), stroke, StrokeCap.Round)
                 }
-
-                Spacer(Modifier.height(4.dp))
-
-                Text(
-                    text = marginText(ui),
-                    style = MmType.body2.copy(color = Mm.Ink2),
-                    maxLines = 1,
-                )
             }
 
-            Ruler(
-                ui = ui,
-                rulerMax = rulerMax,
-                scaleHeight = bandHeight,
-                dpPerCm = dpPerCm,
-                markerCm = if (inspection) ui.estCm.toFloat() else marker,
+            // The reading floats just above the head, over the portrait.
+            Box(
                 modifier = Modifier
-                    .width(64.dp)
-                    .height(bandHeight),
-            )
+                    .fillMaxWidth()
+                    .height(maxHeight * anchors.crownY),
+            ) {
+                HeightPill(
+                    ui = ui,
+                    shownCm = shownCm,
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .padding(bottom = 8.dp),
+                )
+            }
         }
     }
 }
 
-// ---------------------------------------------------------------------------
-// Photo stage: the full captured frame, fitted, never cropped
-// ---------------------------------------------------------------------------
-
+/** The whole readout in one line: the height, then the margin. */
 @Composable
-private fun PhotoStage(
-    photo: Bitmap?,
+private fun HeightPill(
+    ui: ResultUiState,
+    shownCm: Int,
     modifier: Modifier = Modifier,
 ) {
-    val inspection = LocalInspectionMode.current
-    val reduced = rememberReducedMotion()
-    var entered by remember { mutableStateOf(false) }
-    LaunchedEffect(Unit) { entered = true }
-
-    val progressRaw by animateFloatAsState(
-        targetValue = if (inspection || entered) 1f else 0f,
-        animationSpec = if (reduced || inspection) snap() else tween(350),
-        label = "photo",
-    )
-    val progress = if (inspection) 1f else progressRaw
-    val shape = RoundedCornerShape(28.dp)
-
-    Box(
+    val pill = RoundedCornerShape(percent = 50)
+    Row(
         modifier = modifier
-            .graphicsLayer {
-                alpha = progress
-                translationY = (1f - progress) * 20.dp.toPx()
-            }
+            .clearAndSetSemantics { contentDescription = readingContentDescription(ui) }
             .shadow(
-                elevation = 24.dp,
-                shape = shape,
+                elevation = 12.dp,
+                shape = pill,
                 clip = false,
-                ambientColor = Mm.Ink.copy(alpha = 0.12f),
-                spotColor = Mm.Ink.copy(alpha = 0.16f),
+                ambientColor = Mm.Ink.copy(alpha = 0.16f),
+                spotColor = Mm.Ink.copy(alpha = 0.20f),
             )
-            .clip(shape)
-            .background(Mm.Inset)
-            .border(1.dp, Mm.Ink.copy(alpha = 0.08f), shape)
-            .clearAndSetSemantics {
-                contentDescription = "Captured photo, full frame from head to feet"
-            },
-        contentAlignment = Alignment.Center,
+            .clip(pill)
+            .background(Mm.Surface.copy(alpha = 0.94f))
+            .border(1.dp, Mm.Ink.copy(alpha = 0.10f), pill)
+            .padding(horizontal = 16.dp, vertical = 8.dp),
     ) {
-        if (photo != null) {
-            val image = remember(photo) { photo.asImageBitmap() }
-            Image(
-                bitmap = image,
-                contentDescription = null,
-                modifier = Modifier.fillMaxSize(),
-                contentScale = ContentScale.Fit,
+        Text(
+            text = readingText(ui, shownCm),
+            style = MmType.resultNumberPrecision.copy(
+                fontSize = 26.sp,
+                // Fraunces digits need room below the baseline or the glyph clips.
+                lineHeight = 40.sp,
+                color = Mm.Ink,
+                fontFeatureSettings = "tnum, lnum",
+            ),
+            maxLines = 1,
+            softWrap = false,
+            overflow = TextOverflow.Visible,
+            modifier = Modifier.alignByBaseline(),
+        )
+        if (ui.unit == HeightUnit.Cm) {
+            Text(
+                text = "cm",
+                style = MmType.resultUnit.copy(fontSize = 14.sp, lineHeight = 18.sp),
+                maxLines = 1,
+                modifier = Modifier
+                    .alignByBaseline()
+                    .padding(start = 4.dp),
             )
-        } else {
-            Text(text = "No photo", style = MmType.caption)
         }
+        Text(
+            text = "\u00B7 ${marginText(ui)}",
+            style = MmType.label.copy(fontSize = 13.sp, lineHeight = 18.sp, color = Mm.Ink2),
+            maxLines = 1,
+            modifier = Modifier
+                .alignByBaseline()
+                .padding(start = 6.dp),
+        )
     }
 }
 
 @Composable
 private fun Ruler(
     ui: ResultUiState,
-    rulerMax: Int,
-    scaleHeight: Dp,
-    dpPerCm: Dp,
     markerCm: Float,
     modifier: Modifier = Modifier,
 ) {
-    val labels = remember(ui.unit, rulerMax) {
-        if (ui.unit == HeightUnit.Cm) {
-            (50..rulerMax step 50).map { value -> "$value" to value.toFloat() }
-        } else {
-            (1..(rulerMax / CM_PER_FOOT).toInt()).map { feet ->
-                "$feet ft" to (feet * CM_PER_FOOT).toFloat()
+    // Decorative: the pill carries the number for TalkBack.
+    BoxWithConstraints(modifier = modifier.clearAndSetSemantics {}) {
+        val rulerMax = rulerMaxCm(ui.estCm)
+        val dpPerCm = maxHeight / rulerMax.toFloat()
+        val labels = remember(ui.unit, rulerMax) {
+            if (ui.unit == HeightUnit.Cm) {
+                (50..rulerMax step 50).map { value -> "$value" to value.toFloat() }
+            } else {
+                (1..(rulerMax / CM_PER_FOOT).toInt()).map { feet ->
+                    "$feet ft" to (feet * CM_PER_FOOT).toFloat()
+                }
             }
         }
-    }
 
-    Box(
-        modifier = modifier.clearAndSetSemantics {
-            contentDescription = readingContentDescription(ui)
-        },
-    ) {
         Canvas(modifier = Modifier.fillMaxSize()) {
             val pxPerCm = dpPerCm.toPx()
             val spineX = size.width - 12.dp.toPx()
@@ -647,7 +555,9 @@ private fun Ruler(
         }
 
         labels.forEach { (label, cm) ->
-            val labelY = scaleHeight * (1f - cm / rulerMax)
+            // Keep the top label inside the tape instead of sliding under the header.
+            val labelY = (maxHeight * (1f - cm / rulerMax))
+                .coerceIn(8.dp, maxHeight - 8.dp)
             Text(
                 text = label,
                 style = MmType.rangeCaption.copy(color = Mm.Ink.copy(alpha = 0.60f)),
@@ -990,23 +900,6 @@ private fun rulerMaxCm(estCm: Int): Int {
     return ((needed + 9) / 10) * 10
 }
 
-private fun heroFontSize(
-    isFt: Boolean,
-    compact: Boolean,
-    fontScale: Float,
-): TextUnit {
-    val base = when {
-        isFt -> if (compact) 54f else 64f
-        else -> if (compact) 68f else 80f
-    }
-    val cap = when {
-        fontScale >= 1.25f -> 0.82f
-        fontScale >= 1.10f -> 0.92f
-        else -> 1f
-    }
-    return (base * cap).sp
-}
-
 private fun readingText(ui: ResultUiState, cm: Int = ui.estCm): String {
     if (ui.unit == HeightUnit.Cm) return "$cm"
 
@@ -1016,10 +909,10 @@ private fun readingText(ui: ResultUiState, cm: Int = ui.estCm): String {
 
 private fun marginText(ui: ResultUiState): String {
     if (ui.unit == HeightUnit.Cm) {
-        return "\u00B1 ${ui.marginCm} cm margin"
+        return "\u00B1${ui.marginCm} cm"
     }
     val inches = (ui.marginCm / INCH_CM).roundToInt().coerceAtLeast(1)
-    return "\u00B1 $inches in margin"
+    return "\u00B1$inches in"
 }
 
 private fun readingContentDescription(ui: ResultUiState): String {
@@ -1043,21 +936,11 @@ private fun ftIn(heightCm: Int): Pair<Int, Int> {
     return (totalInches / 12) to (totalInches % 12)
 }
 
-private fun explanationFor(result: MeasureMeViewModel.Result): String = when {
-    result.outlierConflict ->
-        com.measureme.app.pipeline.StatisticalFusionEngine.OUTLIER_CONFLICT_WARNING
-    result.fallbackUsed ->
-        "3D pose only. No paper detected, so the estimate has a wider margin."
-    result.agreementWarning ->
-        "The paper check and the pose check disagree. Hold the sheet flat " +
-        "next time for a tighter margin."
-    result.paperQuality == PaperQuality.SOFT ->
-        PaperQuality.SOFT.warning ?: ""
-    result.armExtended ->
-        "You held the sheet away from your body, so the margin is wider."
-    !result.warning.isNullOrBlank() -> result.warning
-    else ->
-        "Measured from your photo. Angle and stance can shift the estimate."
+/** One short line for the warning card: no method, no headings, no range. */
+private fun shortWarning(result: MeasureMeViewModel.Result): String = when {
+    result.fallbackUsed -> "Paper not detected. Estimated using 3D pose."
+    result.paperQuality == PaperQuality.SOFT -> "Paper looked bent."
+    else -> "Paper and pose disagree."
 }
 
 private fun methodLine(result: MeasureMeViewModel.Result): String = when {

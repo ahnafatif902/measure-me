@@ -2,7 +2,6 @@ package com.measureme.app.ui.components
 
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -15,7 +14,6 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -30,20 +28,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.PointMode
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalHapticFeedback
-import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -98,68 +88,6 @@ fun PaperCard(
             .border(1.dp, Mm.Ink.copy(alpha = 0.08f), shape)
             .padding(contentPadding),
         content = content,
-    )
-}
-
-/**
- * The static result scene. One giant accent arc is clipped by the page edge
- * on the right, and a dotted ink grid is clipped to the ruler column. Both are
- * cached once in [drawWithCache]; nothing here animates.
- */
-@Composable
-fun ResultSceneBackground(modifier: Modifier = Modifier) {
-    Canvas(
-        modifier = modifier
-            .fillMaxSize()
-            .clearAndSetSemantics {}
-            .drawWithCache {
-                val spacing = 14.dp.toPx()
-                val sceneWidth = size.width
-                val sceneHeight = size.height
-                val gridLeft = (sceneWidth - 86.dp.toPx()).coerceAtLeast(0f)
-                val points = buildList {
-                    var x = gridLeft
-                    while (x <= sceneWidth) {
-                        var y = 0f
-                        while (y <= sceneHeight) {
-                            add(Offset(x, y))
-                            y += spacing
-                        }
-                        x += spacing
-                    }
-                }
-                onDrawBehind {
-                    drawRect(Mm.Paper)
-
-                    // A single 56 dp stroke, 0.9 × width in radius, with its
-                    // centre off the right edge. Only the left sweep is visible.
-                    drawArc(
-                        color = Mm.Accent.copy(alpha = 0.08f),
-                        startAngle = 90f,
-                        sweepAngle = 180f,
-                        useCenter = false,
-                        topLeft = Offset(size.width * 0.30f, -size.width * 0.45f),
-                        size = Size(size.width * 1.8f, size.width * 1.8f),
-                        style = Stroke(width = 56.dp.toPx(), cap = StrokeCap.Round),
-                    )
-
-                    clipRect(
-                        left = gridLeft,
-                        top = 0f,
-                        right = size.width,
-                        bottom = size.height,
-                    ) {
-                        drawPoints(
-                            points = points,
-                            pointMode = PointMode.Points,
-                            color = Mm.Ink.copy(alpha = 0.10f),
-                            strokeWidth = 2.2.dp.toPx(),
-                            cap = StrokeCap.Round,
-                        )
-                    }
-                }
-            },
-        onDraw = {},
     )
 }
 
