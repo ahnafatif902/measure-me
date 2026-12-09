@@ -10,11 +10,13 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.measureme.app.R
 
 /*
  * MeasureMe design tokens, UI Design Specification v1.0, sections 2–4.
@@ -115,160 +117,171 @@ object MmShapes {
 }
 
 /*
- * Roboto is Android's system face and Material 3's default. The app uses it
- * directly, no bundled display serif, so every screen reads as native
- * Android instead of an iOS-style custom-type app.
+ * Bundled OFL faces. Fraunces carries the display voice (wordmark, home
+ * headline, result numbers, screen titles); Inter carries every UI and body
+ * role, so dense screens stay native-crisp.
  */
-val MmRoboto: FontFamily = FontFamily.Default
+val Fraunces: FontFamily = FontFamily(
+    Font(R.font.fraunces_regular, FontWeight.Normal),
+    Font(R.font.fraunces_medium, FontWeight.Medium),
+)
+val Inter: FontFamily = FontFamily(
+    Font(R.font.inter_regular, FontWeight.Normal),
+    Font(R.font.inter_medium, FontWeight.Medium),
+    Font(R.font.inter_semibold, FontWeight.SemiBold),
+)
 
 /** Named text styles, one per role in the spec's typography table (§3). */
 object MmType {
     private const val TABULAR = "tnum"
 
-    /** Home headline, Roboto SemiBold 36 / 46, no negative tracking. */
+    /** Home headline, Fraunces 500 @ opsz 40 (the Medium cut), 40 / 44. */
     val headline = TextStyle(
-        fontFamily = MmRoboto, fontSize = 36.sp, lineHeight = 46.sp,
-        fontWeight = FontWeight.SemiBold, letterSpacing = 0.sp, color = Mm.Ink,
+        fontFamily = Fraunces, fontSize = 40.sp, lineHeight = 44.sp,
+        fontWeight = FontWeight.Medium, letterSpacing = 0.sp, color = Mm.Ink,
     )
 
-    /** Result number, Roboto Medium 88 / 96, tabular figures. */
+    /**
+     * Result number, Fraunces 400 @ opsz 88 (the family's Normal cut), 88 / 96.
+     * That cut is drawn for display sizes; the Medium cut is the 40 px headline.
+     */
     val resultNumber = TextStyle(
-        fontFamily = MmRoboto, fontSize = 88.sp, lineHeight = 96.sp,
-        fontWeight = FontWeight.Medium, letterSpacing = 0.sp,
+        fontFamily = Fraunces, fontSize = 88.sp, lineHeight = 96.sp,
+        fontWeight = FontWeight.Normal, letterSpacing = 0.sp,
         fontFeatureSettings = TABULAR, color = Mm.Ink,
     )
 
-    /** Result precision headline, Roboto Medium 72 / 80, tabular figures. */
+    /** Result precision headline, Fraunces 400 @ opsz 88, 72 / 80. */
     val resultNumberPrecision = TextStyle(
-        fontFamily = MmRoboto, fontSize = 72.sp, lineHeight = 80.sp,
-        fontWeight = FontWeight.Medium, letterSpacing = 0.sp,
+        fontFamily = Fraunces, fontSize = 72.sp, lineHeight = 80.sp,
+        fontWeight = FontWeight.Normal, letterSpacing = 0.sp,
         fontFeatureSettings = TABULAR, color = Mm.Ink,
     )
 
-    /** Unit beside the compact result number, Roboto 18 / 26, ink-2. */
+    /** Unit beside the compact result number, Inter 18 / 26, ink-2. */
     val resultUnit = TextStyle(
-        fontFamily = MmRoboto, fontSize = 18.sp, lineHeight = 26.sp, color = Mm.Ink2,
+        fontFamily = Inter, fontSize = 18.sp, lineHeight = 26.sp, color = Mm.Ink2,
     )
 
-    /** Imperial height under the precise number, Roboto 20 / 30, ink. */
+    /** Imperial height under the precise number, Inter 20 / 30, ink. */
     val resultImperial = TextStyle(
-        fontFamily = MmRoboto, fontSize = 20.sp, lineHeight = 30.sp, color = Mm.Ink,
+        fontFamily = Inter, fontSize = 20.sp, lineHeight = 30.sp, color = Mm.Ink,
     )
 
-    /** Range caption, Roboto 12 / 18, ink-2. */
+    /** Range caption, Inter 12 / 18, ink-2. */
     val rangeCaption = TextStyle(
-        fontFamily = MmRoboto, fontSize = 12.sp, lineHeight = 18.sp, color = Mm.Ink2,
+        fontFamily = Inter, fontSize = 12.sp, lineHeight = 18.sp, color = Mm.Ink2,
     )
 
-    /** Wordmark and screen titles, Roboto SemiBold 20 / 28. */
+    /** Wordmark and screen titles, Fraunces Medium 20 / 30. */
     val wordmark = TextStyle(
-        fontFamily = MmRoboto, fontSize = 20.sp, lineHeight = 30.sp,
-        fontWeight = FontWeight.SemiBold, letterSpacing = 0.sp, color = Mm.Ink,
+        fontFamily = Fraunces, fontSize = 20.sp, lineHeight = 30.sp,
+        fontWeight = FontWeight.Medium, letterSpacing = 0.sp, color = Mm.Ink,
     )
 
-    /** Card caption title, Roboto SemiBold 20 / 28. */
+    /** Card caption title, Inter SemiBold 20 / 28. */
     val title20 = TextStyle(
-        fontFamily = MmRoboto, fontSize = 20.sp, lineHeight = 30.sp,
+        fontFamily = Inter, fontSize = 20.sp, lineHeight = 30.sp,
         fontWeight = FontWeight.SemiBold, letterSpacing = 0.sp, color = Mm.Ink,
     )
 
-    /** Error-screen title, Roboto SemiBold 28 / 36. */
+    /** Error-screen title, Fraunces Medium 28 / 36. */
     val title = TextStyle(
-        fontFamily = MmRoboto, fontSize = 28.sp, lineHeight = 36.sp,
-        fontWeight = FontWeight.SemiBold, letterSpacing = 0.sp, color = Mm.Ink,
+        fontFamily = Fraunces, fontSize = 28.sp, lineHeight = 36.sp,
+        fontWeight = FontWeight.Medium, letterSpacing = 0.sp, color = Mm.Ink,
     )
 
-    /** Body, Roboto 15 / 24, weight 400. */
+    /** Body, Inter 15 / 24, weight 400. */
     val body = TextStyle(
-        fontFamily = MmRoboto, fontSize = 15.sp, lineHeight = 24.sp, color = Mm.Ink,
+        fontFamily = Inter, fontSize = 15.sp, lineHeight = 24.sp, color = Mm.Ink,
     )
 
-    /** Subtitle (supporting sentence), Roboto 15 / 24, Normal, ink-2. */
+    /** Subtitle (supporting sentence), Inter 15 / 24, Normal, ink-2. */
     val subtitle = TextStyle(
-        fontFamily = MmRoboto, fontSize = 15.sp, lineHeight = 24.sp,
+        fontFamily = Inter, fontSize = 15.sp, lineHeight = 24.sp,
         fontWeight = FontWeight.Normal, color = Mm.Ink2,
     )
 
-    /** Secondary body, Roboto 14 / 22, weight 400. */
+    /** Secondary body, Inter 14 / 22, weight 400. */
     val body2 = TextStyle(
-        fontFamily = MmRoboto, fontSize = 14.sp, lineHeight = 22.sp, color = Mm.Ink2,
+        fontFamily = Inter, fontSize = 14.sp, lineHeight = 22.sp, color = Mm.Ink2,
     )
 
-    /** Caption, Roboto 13 / 20 (privacy line). */
+    /** Caption, Inter 13 / 20 (privacy line). */
     val caption = TextStyle(
-        fontFamily = MmRoboto, fontSize = 13.sp, lineHeight = 20.sp, color = Mm.Ink2,
+        fontFamily = Inter, fontSize = 13.sp, lineHeight = 20.sp, color = Mm.Ink2,
     )
 
-    /** Label, Roboto 13 / 20, weight 500. Sentence case only. */
+    /** Label, Inter 13 / 20, weight 500. Sentence case only. */
     val label = TextStyle(
-        fontFamily = MmRoboto, fontSize = 13.sp, lineHeight = 20.sp,
+        fontFamily = Inter, fontSize = 13.sp, lineHeight = 20.sp,
         fontWeight = FontWeight.Medium, color = Mm.Ink2,
     )
 
-    /** Segment label, Roboto 13 / 20. */
+    /** Segment label, Inter 13 / 20. */
     val segment = TextStyle(
-        fontFamily = MmRoboto, fontSize = 13.sp, lineHeight = 20.sp,
+        fontFamily = Inter, fontSize = 13.sp, lineHeight = 20.sp,
         fontWeight = FontWeight.Medium, color = Mm.Ink2,
     )
 
-    /** Selected segment label, Roboto 13 / 20, SemiBold. */
+    /** Selected segment label, Inter 13 / 20, SemiBold. */
     val segmentSelected = TextStyle(
-        fontFamily = MmRoboto, fontSize = 13.sp, lineHeight = 20.sp,
+        fontFamily = Inter, fontSize = 13.sp, lineHeight = 20.sp,
         fontWeight = FontWeight.SemiBold, color = Mm.Ink,
     )
 
-    /** Buttons, Roboto 15, SemiBold, no tracking. */
+    /** Buttons, Inter 15, SemiBold, no tracking. */
     val button = TextStyle(
-        fontFamily = MmRoboto, fontSize = 15.sp, lineHeight = 24.sp,
+        fontFamily = Inter, fontSize = 15.sp, lineHeight = 24.sp,
         fontWeight = FontWeight.SemiBold, letterSpacing = 0.sp,
     )
 
-    /** Unit beside the result number, small, Roboto. */
+    /** Unit beside the result number, small, Inter. */
     val unit = TextStyle(
-        fontFamily = MmRoboto, fontSize = 20.sp, lineHeight = 28.sp,
+        fontFamily = Inter, fontSize = 20.sp, lineHeight = 28.sp,
         fontWeight = FontWeight.Medium, color = Mm.Ink2,
     )
 
     /** Imperial + range line under the result number, tabular so digits align. */
     val resultLine = TextStyle(
-        fontFamily = MmRoboto, fontSize = 15.sp, lineHeight = 24.sp,
+        fontFamily = Inter, fontSize = 15.sp, lineHeight = 24.sp,
         fontFeatureSettings = TABULAR, color = Mm.Ink2,
     )
 
-    /** Quality row score on the right, Roboto 14 / 22, ink-2. */
+    /** Quality row score on the right, Inter 14 / 22, ink-2. */
     val qualityScore = TextStyle(
-        fontFamily = MmRoboto, fontSize = 14.sp, lineHeight = 22.sp,
+        fontFamily = Inter, fontSize = 14.sp, lineHeight = 22.sp,
         fontFeatureSettings = TABULAR, color = Mm.Ink2,
     )
 
     /** Stat tile value, tabular. */
     val statValue = TextStyle(
-        fontFamily = MmRoboto, fontSize = 16.sp, lineHeight = 24.sp,
+        fontFamily = Inter, fontSize = 16.sp, lineHeight = 24.sp,
         fontWeight = FontWeight.Medium, fontFeatureSettings = TABULAR, color = Mm.Ink,
     )
 }
 
 /**
- * Material 3's type scale on Roboto: no custom tracking, open line heights.
+ * Material 3's type scale on Inter: no custom tracking, open line heights.
  * Any component that asks for `MaterialTheme.typography` gets the same
  * Android type ramp the named [MmType] roles use.
  */
 val MmTypography = Typography(
-    displayLarge = TextStyle(fontFamily = MmRoboto, fontWeight = FontWeight.Normal, fontSize = 57.sp, lineHeight = 64.sp, letterSpacing = 0.sp),
-    displayMedium = TextStyle(fontFamily = MmRoboto, fontWeight = FontWeight.Normal, fontSize = 45.sp, lineHeight = 52.sp, letterSpacing = 0.sp),
-    displaySmall = TextStyle(fontFamily = MmRoboto, fontWeight = FontWeight.Normal, fontSize = 36.sp, lineHeight = 44.sp, letterSpacing = 0.sp),
-    headlineLarge = TextStyle(fontFamily = MmRoboto, fontWeight = FontWeight.SemiBold, fontSize = 32.sp, lineHeight = 40.sp, letterSpacing = 0.sp),
-    headlineMedium = TextStyle(fontFamily = MmRoboto, fontWeight = FontWeight.SemiBold, fontSize = 28.sp, lineHeight = 36.sp, letterSpacing = 0.sp),
-    headlineSmall = TextStyle(fontFamily = MmRoboto, fontWeight = FontWeight.SemiBold, fontSize = 24.sp, lineHeight = 32.sp, letterSpacing = 0.sp),
-    titleLarge = TextStyle(fontFamily = MmRoboto, fontWeight = FontWeight.Medium, fontSize = 22.sp, lineHeight = 28.sp, letterSpacing = 0.sp),
-    titleMedium = TextStyle(fontFamily = MmRoboto, fontWeight = FontWeight.Medium, fontSize = 16.sp, lineHeight = 24.sp, letterSpacing = 0.sp),
-    titleSmall = TextStyle(fontFamily = MmRoboto, fontWeight = FontWeight.Medium, fontSize = 14.sp, lineHeight = 20.sp, letterSpacing = 0.sp),
-    bodyLarge = TextStyle(fontFamily = MmRoboto, fontWeight = FontWeight.Normal, fontSize = 16.sp, lineHeight = 24.sp, letterSpacing = 0.sp),
-    bodyMedium = TextStyle(fontFamily = MmRoboto, fontWeight = FontWeight.Normal, fontSize = 14.sp, lineHeight = 22.sp, letterSpacing = 0.sp),
-    bodySmall = TextStyle(fontFamily = MmRoboto, fontWeight = FontWeight.Normal, fontSize = 12.sp, lineHeight = 18.sp, letterSpacing = 0.sp),
-    labelLarge = TextStyle(fontFamily = MmRoboto, fontWeight = FontWeight.Medium, fontSize = 14.sp, lineHeight = 22.sp, letterSpacing = 0.sp),
-    labelMedium = TextStyle(fontFamily = MmRoboto, fontWeight = FontWeight.Medium, fontSize = 12.sp, lineHeight = 18.sp, letterSpacing = 0.sp),
-    labelSmall = TextStyle(fontFamily = MmRoboto, fontWeight = FontWeight.Medium, fontSize = 11.sp, lineHeight = 16.sp, letterSpacing = 0.sp),
+    displayLarge = TextStyle(fontFamily = Inter, fontWeight = FontWeight.Normal, fontSize = 57.sp, lineHeight = 64.sp, letterSpacing = 0.sp),
+    displayMedium = TextStyle(fontFamily = Inter, fontWeight = FontWeight.Normal, fontSize = 45.sp, lineHeight = 52.sp, letterSpacing = 0.sp),
+    displaySmall = TextStyle(fontFamily = Inter, fontWeight = FontWeight.Normal, fontSize = 36.sp, lineHeight = 44.sp, letterSpacing = 0.sp),
+    headlineLarge = TextStyle(fontFamily = Inter, fontWeight = FontWeight.SemiBold, fontSize = 32.sp, lineHeight = 40.sp, letterSpacing = 0.sp),
+    headlineMedium = TextStyle(fontFamily = Inter, fontWeight = FontWeight.SemiBold, fontSize = 28.sp, lineHeight = 36.sp, letterSpacing = 0.sp),
+    headlineSmall = TextStyle(fontFamily = Inter, fontWeight = FontWeight.SemiBold, fontSize = 24.sp, lineHeight = 32.sp, letterSpacing = 0.sp),
+    titleLarge = TextStyle(fontFamily = Inter, fontWeight = FontWeight.Medium, fontSize = 22.sp, lineHeight = 28.sp, letterSpacing = 0.sp),
+    titleMedium = TextStyle(fontFamily = Inter, fontWeight = FontWeight.Medium, fontSize = 16.sp, lineHeight = 24.sp, letterSpacing = 0.sp),
+    titleSmall = TextStyle(fontFamily = Inter, fontWeight = FontWeight.Medium, fontSize = 14.sp, lineHeight = 20.sp, letterSpacing = 0.sp),
+    bodyLarge = TextStyle(fontFamily = Inter, fontWeight = FontWeight.Normal, fontSize = 16.sp, lineHeight = 24.sp, letterSpacing = 0.sp),
+    bodyMedium = TextStyle(fontFamily = Inter, fontWeight = FontWeight.Normal, fontSize = 14.sp, lineHeight = 22.sp, letterSpacing = 0.sp),
+    bodySmall = TextStyle(fontFamily = Inter, fontWeight = FontWeight.Normal, fontSize = 12.sp, lineHeight = 18.sp, letterSpacing = 0.sp),
+    labelLarge = TextStyle(fontFamily = Inter, fontWeight = FontWeight.Medium, fontSize = 14.sp, lineHeight = 22.sp, letterSpacing = 0.sp),
+    labelMedium = TextStyle(fontFamily = Inter, fontWeight = FontWeight.Medium, fontSize = 12.sp, lineHeight = 18.sp, letterSpacing = 0.sp),
+    labelSmall = TextStyle(fontFamily = Inter, fontWeight = FontWeight.Medium, fontSize = 11.sp, lineHeight = 16.sp, letterSpacing = 0.sp),
 )
 
 /** The app theme: one fixed palette, no default Material colours. */
